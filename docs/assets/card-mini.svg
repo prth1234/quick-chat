@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 180" role="img" aria-labelledby="mini-title mini-desc">
+  <title id="mini-title">Show Mini coordination card</title><desc id="mini-desc">Coordinate the Option Space shortcut with the ChatGPT app.</desc>
+  <style>.text{fill:#111827}.muted{fill:#6b7280}.box{fill:none;stroke:#a1a1aa;stroke-width:1.5}@media(prefers-color-scheme:dark){.text{fill:#f4f4f5}.muted{fill:#a1a1aa}.box{fill:none;stroke:#52525b}}</style>
+  <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+    <rect x="20" y="15" width="260" height="150" rx="14" class="box"/>
+    <text x="150" y="48" text-anchor="middle" font-size="18" font-weight="650" class="text">Show Mini coordination</text>
+    <rect x="55" y="66" width="190" height="76" rx="12" class="box"/>
+    <text x="150" y="101" text-anchor="middle" font-size="14" font-weight="650" class="text">openAvatarOverlay</text>
+    <text x="150" y="127" text-anchor="middle" font-size="13" class="muted">"key": null</text>
+  </g>
+</svg>

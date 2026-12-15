@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Quick Chat for macOS</title>
+  <style>
+    :root{--bg:#fafafa;--text:#111827;--muted:#6b7280;--border:#d4d4d8;--green:#16a34a;--surface:#ffffff;--soft:#f4f4f5}
+    @media(prefers-color-scheme:dark){:root{--bg:#111111;--text:#f4f4f5;--muted:#a1a1aa;--border:#52525b;--green:#22c55e;--surface:#18181b;--soft:#27272a}}
+    :root[data-theme="light"]{--bg:#fafafa;--text:#111827;--muted:#6b7280;--border:#d4d4d8;--green:#16a34a;--surface:#ffffff;--soft:#f4f4f5}
+    :root[data-theme="dark"]{--bg:#111111;--text:#f4f4f5;--muted:#a1a1aa;--border:#52525b;--green:#22c55e;--surface:#18181b;--soft:#27272a}
+    *{box-sizing:border-box}
+    html,body{max-width:100%;overflow-x:hidden}
+    html{scroll-behavior:smooth}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.55}
+    button,input{font:inherit}
+    button{color:inherit}
+    a{color:var(--text)}
+    :focus-visible{outline:3px solid var(--green);outline-offset:3px}
+    .wrap{width:min(1120px,calc(100% - 32px));margin:auto}
+    .nav{position:sticky;top:0;z-index:20;border-bottom:1px solid var(--border);background:var(--bg)}
+    .nav .wrap{height:58px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .brand{font-weight:700;text-decoration:none}
+    .navlinks{display:flex;gap:8px;align-items:center}
+    .navlinks a{padding:7px 10px;border:1px solid transparent;border-radius:999px;text-decoration:none;font-size:.9rem}
+    .navlinks a.active{border-color:var(--border);background:var(--surface)}
+    .iconbtn{border:1px solid var(--border);background:var(--surface);border-radius:999px;min-height:36px;padding:7px 12px;cursor:pointer}
+    .hero{padding:68px 0 38px}
+    .herogrid{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
+    .herogrid>*,.navlinks{min-width:0}
+    h1,h2,h3,p{margin-top:0}
+    h1{font-size:clamp(3rem,8vw,5.6rem);line-height:.95;letter-spacing:-.05em;margin-bottom:24px}
+    h2{font-size:clamp(2rem,4vw,3.25rem);line-height:1.05;letter-spacing:-.035em;margin-bottom:18px}
+    .lede{font-size:1.25rem;color:var(--muted);max-width:650px}
+    .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+    .primary,.secondary{display:inline-flex;align-items:center;min-height:44px;border-radius:10px;padding:9px 14px;text-decoration:none;border:1px solid var(--border)}
+    .primary{background:var(--text);color:var(--bg);border-color:var(--text)}
+    .secondary{background:var(--surface)}
+    .terminal{border:1px solid var(--border);border-radius:16px;background:var(--surface);padding:18px;min-height:240px;font-family:SFMono-Regular,Consolas,monospace;font-size:.88rem;overflow:hidden}
+    .terminalbar{display:flex;gap:7px;margin-bottom:18px}.terminalbar i{width:8px;height:8px;border:1px solid var(--border);border-radius:50%}
+    .termtext{white-space:pre-wrap;min-height:125px}
+    .prompt{color:var(--green)}
+    section{padding:52px 0;scroll-margin-top:70px}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+    .tab{border:1px solid var(--border);border-radius:999px;background:var(--surface);padding:8px 12px;cursor:pointer}
+    .tab[aria-selected="true"]{border-color:var(--green)}
+    .panelgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+    .panelgrid.single{grid-template-columns:1fr}
+    .card{border:1px solid var(--border);border-radius:14px;background:var(--surface);padding:18px;min-height:155px;transition:transform .15s,border-color .15s}
+    .card:hover,.card:focus-within{transform:translateY(-2px);border-color:var(--green)}
+    .card h3{margin-bottom:8px}.detail{color:var(--muted);margin:0}
+    .tabpanel{display:none}.tabpanel.active{display:block}
+    .flow{display:grid;grid-template-columns:180px 1fr;gap:20px;align-items:start}
+    .nodes{display:flex;flex-direction:column;gap:8px}
+    .node{border:1px solid var(--border);border-radius:10px;background:var(--surface);text-align:left;padding:10px 12px;cursor:pointer}
+    .node.active{border-color:var(--green)}
+    .flowbody{border:1px solid var(--border);border-radius:14px;padding:18px;min-height:220px;background:var(--surface)}
+    code,pre{font-family:SFMono-Regular,Consolas,monospace}
+    pre{overflow:auto;border:1px solid var(--border);border-radius:10px;padding:14px;background:var(--soft);margin:12px 0 0}
+    .controls{display:flex;gap:8px;margin-top:12px}
+    .control{border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:8px 10px;cursor:pointer}
+    .searchrow{display:flex;gap:10px;margin-bottom:14px}
+    .searchrow input{flex:1;min-width:0;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);padding:11px 12px}
+    .modulegrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    .module{border:1px solid var(--border);border-radius:12px;padding:16px;background:var(--surface)}
+    .module h3{margin-bottom:6px}.module p{color:var(--muted);margin-bottom:10px}
+    .copyrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .copyrow code{overflow-wrap:anywhere}
+    .copy{border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:7px 9px;cursor:pointer;white-space:nowrap}
+    .empty{display:none;border:1px solid var(--border);border-radius:12px;padding:20px;color:var(--muted)}
+    .footer{border-top:1px solid var(--border);padding:28px 0 48px;color:var(--muted)}
+    @media(max-width:800px){.herogrid,.flow{grid-template-columns:1fr}.panelgrid,.modulegrid{grid-template-columns:1fr}.navlinks a{display:none}.hero{padding-top:42px}.nodes{display:grid;grid-template-columns:repeat(2,1fr)}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.card{transition:none}}
+  </style>
+</head>
+<body>
+  <nav class="nav" aria-label="Page navigation">
+    <div class="wrap">
+      <a class="brand" href="#top">Quick Chat</a>
+      <div class="navlinks">
+        <a href="#features" data-section="features">Features</a>
+        <a href="#workflow" data-section="workflow">Workflow</a>
+        <a href="#modules" data-section="modules">Modules</a>
+        <a href="#install" data-section="install">Install</a>
+        <button class="iconbtn" id="themeToggle" type="button" aria-label="Switch color theme">Theme</button>
+      </div>
+    </div>
+  </nav>
+  <main id="top">
+    <header class="hero">
+      <div class="wrap herogrid">
+        <div>
+          <h1>Quick Chat</h1>
+          <p class="lede">A macOS menu-bar app that keeps a compact chatgpt.com panel one shortcut away.</p>
+          <div class="actions">
+            <a class="primary" href="../README.md">Read the README</a>
+            <a class="secondary" href="../INSTALL.md">Installation guide</a>
+          </div>
+        </div>
+        <div class="terminal" aria-label="Animated terminal demo">
+          <div class="terminalbar" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="termtext" id="termText"></div>
+          <div class="controls">
+            <button class="control" id="replayTerm" type="button">Replay</button>
+            <button class="control" id="skipTerm" type="button">Skip to end</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section id="features" class="wrap">
+      <h2>Three parts of the workflow</h2>
+      <div class="tabs" role="tablist" aria-label="Feature scenarios">
+        <button class="tab" id="tab-chat" role="tab" aria-selected="true" aria-controls="panel-chat" data-tab="chat">Floating chat</button>
+        <button class="tab" id="tab-shortcut" role="tab" aria-selected="false" aria-controls="panel-shortcut" data-tab="shortcut">Shortcut</button>
+        <button class="tab" id="tab-mini" role="tab" aria-selected="false" aria-controls="panel-mini" data-tab="mini">Show Mini</button>
+      </div>
+      <div class="tabpanel active" id="panel-chat" role="tabpanel" aria-labelledby="tab-chat">
+        <div class="panelgrid">
+          <article class="card" tabindex="0"><h3>420 x 560 panel</h3><p class="detail">The default size makes chatgpt.com use the compact layout.</p></article>
+          <article class="card" tabindex="0"><h3>Session continuity</h3><p class="detail">Reopening restores the conversation and saved web session.</p></article>
+          <article class="card" tabindex="0"><h3>Window controls</h3><p class="detail">Command+O resets size. Command+F maximizes or restores.</p></article>
+        </div>
+      </div>
+      <div class="tabpanel" id="panel-shortcut" role="tabpanel" aria-labelledby="tab-shortcut">
+        <div class="panelgrid">
+          <article class="card" tabindex="0"><h3>Option+Space</h3><p class="detail">The default global shortcut can be changed in the menu.</p></article>
+          <article class="card" tabindex="0"><h3>Escape and Command+W</h3><p class="detail">Both hide the floating panel.</p></article>
+          <article class="card" tabindex="0"><h3>Browser navigation</h3><p class="detail">Command+[ goes back. Command+] goes forward.</p></article>
+        </div>
+      </div>
+      <div class="tabpanel" id="panel-mini" role="tabpanel" aria-labelledby="tab-mini">
+        <div class="panelgrid">
+          <article class="card" tabindex="0"><h3>Conflict handling</h3><p class="detail">A matching shortcut is unbound while Quick Chat owns it.</p></article>
+          <article class="card" tabindex="0"><h3>Keymap entry</h3><p class="detail">The app writes openAvatarOverlay with a null key.</p></article>
+          <article class="card" tabindex="0"><h3>Restore on quit</h3><p class="detail">The previous ChatGPT entry is restored when features turn off.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="workflow" class="wrap">
+      <h2>Step through the main flow</h2>
+      <div class="flow">
+        <div class="nodes" role="tablist" aria-label="Workflow steps">
+          <button class="node active" type="button" data-step="0">1. Enable</button>
+          <button class="node" type="button" data-step="1">2. Press shortcut</button>
+          <button class="node" type="button" data-step="2">3. Open web chat</button>
+          <button class="node" type="button" data-step="3">4. Resolve conflict</button>
+          <button class="node" type="button" data-step="4">5. Quit and restore</button>
+        </div>
+        <div class="flowbody" aria-live="polite">
+          <h3 id="flowTitle">Enable Quick Chat</h3>
+          <p id="flowText">Turn on the feature from the menu-bar icon.</p>
+          <pre id="flowCode"></pre>
+          <div class="controls">
+            <button class="control" id="prevStep" type="button">Previous</button>
+            <button class="control" id="nextStep" type="button">Next</button>
+            <button class="control" id="playFlow" type="button">Play</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="modules" class="wrap">
+      <h2>Search project modules</h2>
+      <div class="searchrow">
+        <label for="moduleSearch" class="secondary">Search</label>
+        <input id="moduleSearch" type="search" placeholder="Try panel, keymap, shortcut, or web view" autocomplete="off">
+      </div>
+      <div class="modulegrid" id="moduleGrid">
+        <article class="module" data-search="quick chat feature shortcut global hotkey panel"><h3>QuickChatFeature.swift</h3><p>Enables the global shortcut and owns the floating chat feature.</p><div class="copyrow"><code>Sources/QuickChat/Features/QuickChat/</code><button class="copy" type="button" data-copy="Sources/QuickChat/Features/QuickChat/">Copy</button></div></article>
+        <article class="module" data-search="panel webview wkwebview size 420 560"><h3>QuickChatPanel.swift</h3><p>Defines the floating panel and 420 by 560 default frame.</p><div class="copyrow"><code>make run</code><button class="copy" type="button" data-copy="make run">Copy</button></div></article>
+        <article class="module" data-search="keymap show mini openavataroverlay json"><h3>ShowMiniController.swift</h3><p>Coordinates Show Mini with Quick Chat's shortcut.</p><div class="copyrow"><code>{"command":"openAvatarOverlay","key":null}</code><button class="copy" type="button" data-copy='{"command":"openAvatarOverlay","key":null}'>Copy</button></div></article>
+        <article class="module" data-search="feature manager preferences persistence quit"><h3>FeatureManager.swift</h3><p>Persists feature choices and restores state on exit.</p><div class="copyrow"><code>make install</code><button class="copy" type="button" data-copy="make install">Copy</button></div></article>
+      </div>
+      <div class="empty" id="emptyState">No modules match this search.</div>
+    </section>
+
+    <section id="install" class="wrap">
+      <h2>Install or build</h2>
+      <div class="modulegrid">
+        <article class="module"><h3>Download a release</h3><p>macOS 14 or later, Apple silicon or Intel.</p><div class="copyrow"><code>shasum -a 256 -c Quick-Chat-*.zip.sha256</code><button class="copy" type="button" data-copy="shasum -a 256 -c Quick-Chat-*.zip.sha256">Copy</button></div></article>
+        <article class="module"><h3>Build locally</h3><p>Swift 6 or later and macOS 14 or later.</p><div class="copyrow"><code>make run</code><button class="copy" type="button" data-copy="make run">Copy</button></div></article>
+      </div>
+    </section>
+  </main>
+  <footer class="footer"><div class="wrap">Quick Chat is independent open-source software and is not affiliated with OpenAI.</div></footer>
+
+  <script>
+    const root=document.documentElement;
+    const savedTheme=localStorage.getItem("quick-chat-theme");
+    if(savedTheme){root.dataset.theme=savedTheme}
+    document.getElementById("themeToggle").addEventListener("click",()=>{const next=(root.dataset.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light"))==="dark"?"light":"dark";root.dataset.theme=next;localStorage.setItem("quick-chat-theme",next)});
+
+    function selectTab(name,updateHash=true){document.querySelectorAll(".tab").forEach(el=>{const active=el.dataset.tab===name;el.setAttribute("aria-selected",String(active))});document.querySelectorAll(".tabpanel").forEach(el=>el.classList.toggle("active",el.id==="panel-"+name));if(updateHash)history.replaceState(null,"","#"+name)}
+    document.querySelectorAll(".tab").forEach(el=>el.addEventListener("click",()=>selectTab(el.dataset.tab)));
+    const initialHash=location.hash.slice(1);if(["chat","shortcut","mini"].includes(initialHash)){selectTab(initialHash,false)}
+
+    const termLines=[
+      "$ make",
+      "==> swift build -c release",
+      "==> Assembling build/Quick Chat.app",
+      "==> codesign (identity: ad-hoc)",
+      "$ make run",
+      "open build/Quick Chat.app"
+    ];
+    const term=document.getElementById("termText");let timers=[];let typing=false;
+    function stopTerminal(){timers.forEach(clearTimeout);timers=[]}
+    function replayTerminal(){stopTerminal();term.textContent="";typing=!matchMedia("(prefers-reduced-motion:reduce)").matches;if(!typing){term.textContent=termLines.join("\n");return}termLines.forEach((line,lineIndex)=>{timers.push(setTimeout(()=>{term.textContent=termLines.slice(0,lineIndex+1).join("\n");term.scrollTop=term.scrollHeight},lineIndex*650))})}
+    document.getElementById("replayTerm").addEventListener("click",replayTerminal);
+    document.getElementById("skipTerm").addEventListener("click",()=>{stopTerminal();term.textContent=termLines.join("\n")});
+    replayTerminal();
+
+    const steps=[
+      ["Enable Quick Chat","Turn on the feature from the menu-bar icon.","feature.toggle\\nfeature.enabled = true"],
+      ["Press the shortcut","Option+Space toggles the panel on or off.","GlobalHotKey.register(shortcut)"],
+      ["Open the web chat","The panel loads chatgpt.com in a compact WKWebView.","URL: https://chatgpt.com/"],
+      ["Resolve a conflict","A matching Show Mini shortcut is unbound while Quick Chat owns it.","openAvatarOverlay: key = null"],
+      ["Quit and restore","Quick Chat restores the previous keymap entry.","FeatureManager.disableAll()"]
+    ];
+    let step=0,playTimer=null;
+    function showStep(index){step=(index+steps.length)%steps.length;document.querySelectorAll(".node").forEach((el,i)=>el.classList.toggle("active",i===step));document.getElementById("flowTitle").textContent=steps[step][0];document.getElementById("flowText").textContent=steps[step][1];document.getElementById("flowCode").textContent=steps[step][2]}
+    document.querySelectorAll(".node").forEach(el=>el.addEventListener("click",()=>showStep(Number(el.dataset.step))));
+    document.getElementById("prevStep").addEventListener("click",()=>showStep(step-1));
+    document.getElementById("nextStep").addEventListener("click",()=>showStep(step+1));
+    document.getElementById("playFlow").addEventListener("click",e=>{if(playTimer){clearInterval(playTimer);playTimer=null;e.target.textContent="Play"}else{showStep(step);playTimer=setInterval(()=>showStep(step+1),2200);e.target.textContent="Pause"}});
+    document.addEventListener("keydown",e=>{if(e.target.matches("input"))return;if(e.key==="ArrowLeft")showStep(step-1);if(e.key==="ArrowRight")showStep(step+1)});
+
+    const search=document.getElementById("moduleSearch");
+    search.addEventListener("input",()=>{const q=search.value.trim().toLowerCase();let count=0;document.querySelectorAll(".module").forEach(el=>{const match=!q||el.dataset.search?.includes(q)||el.textContent.toLowerCase().includes(q);el.style.display=match?"block":"none";if(match&&el.closest("#moduleGrid"))count++});document.getElementById("emptyState").style.display=count?"none":"block"});
+    document.querySelectorAll(".copy").forEach(button=>button.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(button.dataset.copy);button.textContent="Copied"}catch{button.textContent="Copy unavailable"}setTimeout(()=>button.textContent="Copy",1400)}));
+
+    const sections=[...document.querySelectorAll("main section")];
+    const navLinks=[...document.querySelectorAll(".navlinks a[data-section]")];
+    const observer=new IntersectionObserver(entries=>{const visible=entries.filter(e=>e.isIntersecting).sort((a,b)=>b.intersectionRatio-a.intersectionRatio)[0];if(visible){navLinks.forEach(a=>a.classList.toggle("active",a.dataset.section===visible.target.id))}}, {rootMargin:"-20% 0px -65%",threshold:[.1,.3,.6]});
+    sections.forEach(section=>observer.observe(section));
+  </script>
+</body>
+</html>
