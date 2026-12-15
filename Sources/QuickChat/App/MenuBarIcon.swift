@@ -1,57 +1,22 @@
 import AppKit
 
-/// The menu-bar glyph: the app icon's chat bubble with its sparkles cut out, as a template image.
-/// The shapes use the app icon's 1024-pt coordinates (scripts/make-icon.swift) so the two stay in step.
+/// The menu-bar glyph (`SiShortcut` from Simple Icons / react-icons), rendered as a template image.
 enum MenuBarIcon {
+    private static let shortcutSVG = """
+    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+      <path fill="black" d="M24 6a6 6 0 0 0-6-6H6a5.975 5.975 0 0 0-4.242 1.758 5.998 5.998 0 0 0 0 8.484l2.137 2.137A6.007 6.007 0 0 0 0 18a6 6 0 0 0 6 6h12a5.975 5.975 0 0 0 4.242-1.758 5.998 5.998 0 0 0 0-8.484l-2.137-2.137A6.002 6.002 0 0 0 24 6zM3.404 20.598c-.694-.694-1.075-1.615-1.075-2.596s.38-1.903 1.075-2.595a3.65 3.65 0 0 1 2.443-1.074l7.34 7.34H6a3.664 3.664 0 0 1-2.596-1.075zm17.192-5.194C21.29 16.1 21.67 17.02 21.67 18s-.38 1.904-1.075 2.596A3.644 3.644 0 0 1 18 21.67a3.64 3.64 0 0 1-2.596-1.075l-12-11.998C2.71 7.904 2.33 6.983 2.33 6.002s.38-1.903 1.075-2.595C4.1 2.712 5.02 2.33 6 2.33s1.904.381 2.596 1.076l12 11.997zm0-6.806a3.65 3.65 0 0 1-2.443 1.073l-7.34-7.342H18a3.64 3.64 0 0 1 2.596 1.075C21.29 4.1 21.67 5.02 21.67 6s-.38 1.904-1.075 2.598z"/>
+    </svg>
+    """
+
     static func make() -> NSImage {
         let size = NSSize(width: 18, height: 18)
+        let svgImage = NSImage(data: Data(shortcutSVG.utf8))
         let image = NSImage(size: size, flipped: false) { _ in
-            // The bubble with its tail spans x 250…774, y 262…730 in icon space.
-            let scale: CGFloat = 16 / 524
-            let transform = NSAffineTransform()
-            transform.translateX(by: (size.width - 524 * scale) / 2, yBy: (size.height - 468 * scale) / 2)
-            transform.scale(by: scale)
-            transform.translateX(by: -250, yBy: -262)
-
-            let bubble = NSBezierPath(roundedRect: NSRect(x: 250, y: 330, width: 524, height: 400),
-                                      xRadius: 150, yRadius: 150)
-            let tail = NSBezierPath()
-            tail.move(to: NSPoint(x: 330, y: 380))
-            tail.curve(to: NSPoint(x: 262, y: 262), controlPoint1: NSPoint(x: 322, y: 320),
-                       controlPoint2: NSPoint(x: 300, y: 282))
-            tail.curve(to: NSPoint(x: 440, y: 345), controlPoint1: NSPoint(x: 340, y: 270),
-                       controlPoint2: NSPoint(x: 400, y: 300))
-            tail.close()
-            bubble.append(tail)
-            bubble.transform(using: transform as AffineTransform)
-            NSColor.black.setFill()
-            bubble.fill()
-
-            // Slightly fatter sparkles than the icon's so they survive at menu-bar size.
-            let sparkles = sparkle(center: NSPoint(x: 492, y: 530), radius: 140, waist: 34)
-            sparkles.append(sparkle(center: NSPoint(x: 640, y: 645), radius: 62, waist: 15))
-            sparkles.transform(using: transform as AffineTransform)
-            NSGraphicsContext.current?.compositingOperation = .destinationOut
-            sparkles.fill()
+            svgImage?.draw(in: NSRect(x: 1, y: 1, width: 16, height: 16))
             return true
         }
         image.isTemplate = true
         image.accessibilityDescription = "Quick Chat"
         return image
-    }
-
-    private static func sparkle(center c: NSPoint, radius r: CGFloat, waist w: CGFloat) -> NSBezierPath {
-        let p = NSBezierPath()
-        p.move(to: NSPoint(x: c.x, y: c.y + r))
-        p.curve(to: NSPoint(x: c.x + r, y: c.y), controlPoint1: NSPoint(x: c.x + w, y: c.y + w),
-                controlPoint2: NSPoint(x: c.x + w, y: c.y + w))
-        p.curve(to: NSPoint(x: c.x, y: c.y - r), controlPoint1: NSPoint(x: c.x + w, y: c.y - w),
-                controlPoint2: NSPoint(x: c.x + w, y: c.y - w))
-        p.curve(to: NSPoint(x: c.x - r, y: c.y), controlPoint1: NSPoint(x: c.x - w, y: c.y - w),
-                controlPoint2: NSPoint(x: c.x - w, y: c.y - w))
-        p.curve(to: NSPoint(x: c.x, y: c.y + r), controlPoint1: NSPoint(x: c.x - w, y: c.y + w),
-                controlPoint2: NSPoint(x: c.x - w, y: c.y + w))
-        p.close()
-        return p
     }
 }
