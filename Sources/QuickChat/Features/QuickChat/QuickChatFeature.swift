@@ -56,8 +56,15 @@ final class QuickChatFeature: Feature {
 
     func menuItems() -> [NSMenuItem] {
         guard isEnabled else { return [] }
+        let zoomIn = ActionMenuItem("Zoom In (⌘+)") { [weak self] in self?.chat.zoomIn() }
+        let zoomOut = ActionMenuItem("Zoom Out (⌘-)") { [weak self] in self?.chat.zoomOut() }
+        let resetZoom = ActionMenuItem("Reset Zoom — \(chat.zoomPercent)% (⌘0)") { [weak self] in self?.chat.resetZoom() }
+        resetZoom.isEnabled = chat.zoomPercent != 100
         var items: [NSMenuItem] = [
             ActionMenuItem("Change Shortcut… (\(shortcut.displayString))") { [weak self] in self?.editShortcut() },
+            zoomIn,
+            zoomOut,
+            resetZoom,
             ActionMenuItem("Sign Out of Quick Chat") { [weak self] in self?.chat.signOut() },
         ]
         if takesMiniShortcut, let restart = showMini.restartMenuItem() { items.insert(restart, at: 0) }

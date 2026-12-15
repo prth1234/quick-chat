@@ -18,7 +18,19 @@ final class QuickChatController: NSObject {
     private let log = Log.make("QuickChat")
     private var panel: QuickChatPanel?
     private var webView: WKWebView?
+    private var zoomHUD: ZoomHUDView?
     private var previousApp: NSRunningApplication?
+
+    private static let zoomDefaultsKey = "quickChat.pageZoom"
+    private static let zoomRange: ClosedRange<CGFloat> = 0.65...1.75
+    private static let zoomStep: CGFloat = 0.1
+
+    private(set) var pageZoom: CGFloat = {
+        let saved = UserDefaults.standard.double(forKey: zoomDefaultsKey)
+        return saved > 0 ? min(max(CGFloat(saved), zoomRange.lowerBound), zoomRange.upperBound) : 1.0
+    }()
+
+    var zoomPercent: Int { Int((pageZoom * 100).rounded()) }
     /// When the panel was last shown / last lost key, and until when a Space switch may not
     /// take its focus (see `spaceDidChange()`).
     private var shownAt: Date?
@@ -142,6 +154,18 @@ final class QuickChatController: NSObject {
         if restoreFocus { previousApp?.activate() }
     }
 
+    func zoomIn() { setZoom(pageZoom + Self.zoomStep) }
+    func zoomOut() { setZoom(pageZoom - Self.zoomStep) }
+    func resetZoom() { setZoom(1.0) }
+
+    private func setZoom(_ target: CGFloat) {
+        let clamped = min(max((target * 100).rounded() / 100, Self.zoomRange.lowerBound), Self.zoomRange.upperBound)
+        pageZoom = clamped
+        UserDefaults.standard.set(Double(clamped), forKey: Self.zoomDefaultsKey)
+        webView?.pageZoom = clamped
+        zoomHUD?.show(zoomPercent: zoomPercent)
+    }
+
     /// Closes the panel and releases the web view (the sign-in session stays in the data store).
     func tearDown() {
         panel?.orderOut(nil)
@@ -149,6 +173,7 @@ final class QuickChatController: NSObject {
         panel?.contentView = nil
         panel = nil
         webView = nil
+        zoomHUD = nil
         crashReloads = []
         reloadOnShow = false
     }
@@ -171,6 +196,9 @@ final class QuickChatController: NSObject {
         panel.onCancel = { [weak self] in self?.hide(restoreFocus: true) }
         panel.onGoBack = { [weak self] in self?.webView?.goBack() }
         panel.onGoForward = { [weak self] in self?.webView?.goForward() }
+        panel.onZoomIn = { [weak self] in self?.zoomIn() }
+        panel.onZoomOut = { [weak self] in self?.zoomOut() }
+        panel.onResetZoom = { [weak self] in self?.resetZoom() }
         panel.onResignKey = { [weak self] in
             self?.lostKeyAt = .now
             self?.reclaimFocusIfKept()
@@ -179,14 +207,41 @@ final class QuickChatController: NSObject {
         panel.resetSizeShortcut = resetSizeShortcut
         panel.maximizeShortcut = maximizeShortcut
 
-        let header = DraggableView() // drag strip under the transparent title bar
+        let container = NSView()
+        container.wantsLayer = true
+        container.layer?.backgroundColor = NSColor.black.cgColor
+        container.layer?.cornerRadius = 16
+        container.layer?.masksToBounds = true
+        container.layer?.borderWidth = 1
+        container.layer?.borderColor = NSColor.white.withAlphaComponent(0.12).cgColor
+
         let webView = makeWebView()
-        let stack = NSStackView(views: [header, webView])
-        stack.orientation = .vertical
-        stack.spacing = 0
-        stack.edgeInsets = NSEdgeInsets()
-        header.heightAnchor.constraint(equalToConstant: 28).isActive = true
-        panel.contentView = stack
+        webView.translatesAutoresizingMaskIntoConstraints = false
+        let dragOverlay = TopDragOverlay()
+        dragOverlay.onZoomIn = { [weak self] in self?.zoomIn() }
+        dragOverlay.onZoomOut = { [weak self] in self?.zoomOut() }
+        let zoomHUD = ZoomHUDView()
+
+        container.addSubview(webView)
+        container.addSubview(dragOverlay)
+        container.addSubview(zoomHUD)
+
+        NSLayoutConstraint.activate([
+            webView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            webView.topAnchor.constraint(equalTo: container.topAnchor),
+            webView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+
+            dragOverlay.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 88),
+            dragOverlay.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -52),
+            dragOverlay.topAnchor.constraint(equalTo: container.topAnchor),
+            dragOverlay.heightAnchor.constraint(equalToConstant: 22),
+
+            zoomHUD.centerXAnchor.constraint(equalTo: container.centerXAnchor),
+            zoomHUD.topAnchor.constraint(equalTo: container.topAnchor, constant: 20),
+        ])
+
+        panel.contentView = container
 
         if !panel.setFrameUsingName(QuickChatPanel.autosaveName) {
             center(panel)
@@ -195,6 +250,7 @@ final class QuickChatController: NSObject {
 
         self.panel = panel
         self.webView = webView
+        self.zoomHUD = zoomHUD
         webView.load(URLRequest(url: Self.chatURL))
         return panel
     }
@@ -212,34 +268,19 @@ final class QuickChatController: NSObject {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         config.mediaTypesRequiringUserActionForPlayback = []
-        config.userContentController.addUserScript(WKUserScript(
-            source: Self.noAutocorrectScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        for script in QuickChatPageStyle.userScripts() {
+            config.userContentController.addUserScript(script)
+        }
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.customUserAgent = Self.safariUserAgent
         webView.uiDelegate = self
         webView.navigationDelegate = self
         webView.allowsBackForwardNavigationGestures = true
-        webView.underPageBackgroundColor = .windowBackgroundColor
+        webView.allowsMagnification = true
+        webView.underPageBackgroundColor = .black
+        webView.pageZoom = pageZoom
         return webView
     }
-
-    /// Turns off macOS autocorrect / auto-capitalization (and inline predictions) in chatgpt.com's
-    /// composer. Their suggestion bubble swallows keys while it's up, ⌥Space included, so the
-    /// toggle shortcut stops working. Spell-check underlines stay. Re-applied on DOM changes,
-    /// since the page re-renders the composer.
-    private static let noAutocorrectScript = """
-    (() => {
-      const apply = () => document.querySelectorAll('#prompt-textarea, [contenteditable="true"], textarea')
-        .forEach(el => {
-          if (el.getAttribute('autocorrect') === 'off') return;
-          el.setAttribute('autocorrect', 'off');
-          el.setAttribute('autocapitalize', 'off');
-          el.setAttribute('writingsuggestions', 'false');
-        });
-      new MutationObserver(apply).observe(document, { childList: true, subtree: true });
-      apply();
-    })();
-    """
 
     private func focusComposer() {
         // Best effort: chatgpt.com's composer is a contenteditable #prompt-textarea.
@@ -424,6 +465,10 @@ final class QuickChatPanel: NSPanel {
     /// ⌘[ / ⌘] while the panel is key: the browsers' Back and Forward.
     var onGoBack: (() -> Void)?
     var onGoForward: (() -> Void)?
+    /// ⌘+ / ⌘- / ⌘0 while the panel is key: web view page zoom.
+    var onZoomIn: (() -> Void)?
+    var onZoomOut: (() -> Void)?
+    var onResetZoom: (() -> Void)?
 
     override func resignKey() {
         super.resignKey()
@@ -437,10 +482,9 @@ final class QuickChatPanel: NSPanel {
         didSet { updateZoomTooltip() }
     }
 
-    /// System traffic-light buttons shown in the title bar's top-left cluster (the rest stay
-    /// hidden). Red close goes through `close()` below, so it hides rather than destroys; green
-    /// zoom is rerouted to `toggleMaximize()` (see `configureZoomButton()`).
-    static let trafficLights: [NSWindow.ButtonType] = [.closeButton, .zoomButton]
+    /// All traffic-light buttons are hidden so the panel has a clean, borderless floating look.
+    /// Esc / ⌘W / global shortcut hide the panel; double-clicking the top edge or ⌘F maximizes.
+    static let trafficLights: [NSWindow.ButtonType] = []
 
     /// Where the green button sits when minimize is hidden: minimize's slot, so there's no gap.
     private var zoomButtonOrigin: NSPoint?
@@ -474,7 +518,9 @@ final class QuickChatPanel: NSPanel {
         isReleasedWhenClosed = false
         isMovableByWindowBackground = false
         minSize = NSSize(width: 400, height: 400)
-        backgroundColor = .windowBackgroundColor
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
         for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
             NotificationCenter.default.addObserver(self, selector: #selector(frameDidChange),
                                                    name: name, object: self)
@@ -623,22 +669,42 @@ final class QuickChatPanel: NSPanel {
         return true
     }
 
+    private func handleZoomShortcut(_ event: NSEvent) -> Bool {
+        let mods = event.modifierFlags.intersection([.command, .option, .control])
+        guard mods == .command else { return false }
+        let chars = event.charactersIgnoringModifiers
+        let shift = event.modifierFlags.contains(.shift)
+        switch (chars, event.keyCode, shift) {
+        case ("=", _, _), ("+", _, _), (_, 69, _): // =, +, Keypad +
+            onZoomIn?()
+            return true
+        case ("-", _, false), ("_", _, true), (_, 78, _): // -, Keypad -
+            onZoomOut?()
+            return true
+        case ("0", _, false), (_, 82, false): // 0, Keypad 0
+            onResetZoom?()
+            return true
+        default:
+            return false
+        }
+    }
+
     /// Catches the panel's local shortcuts before the web view sees them. Done here rather
-    /// than in `performKeyEquivalent` so combos without ⌘ (e.g. ⌥R, F5) work too.
+    /// than in `performKeyEquivalent` so combos without ⌘ (e.g. ⌥R, F5) and zoom shortcuts
+    /// work before WebKit intercepts them.
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .keyDown, handleLocalShortcut(event) { return }
+        if event.type == .keyDown, handleLocalShortcut(event) || handleZoomShortcut(event) { return }
         super.sendEvent(event)
     }
 
     override func close() { onCancel?() }
 
     /// ⌘W hides and ⌘[ / ⌘] go back / forward; the local shortcuts are caught here too, ahead
-    /// of the web view (which otherwise claims ⌘ combos). The shortcut window refuses these
-    /// combos; a local shortcut saved with one before that still wins, as it's checked first.
-    /// Matched by character, like menu key equivalents, so they work on any keyboard layout.
+    /// of the web view (which otherwise claims ⌘ combos).
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if handleLocalShortcut(event) { return true }
-        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command {
+        if handleLocalShortcut(event) || handleZoomShortcut(event) { return true }
+        let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if mods == .command {
             switch event.charactersIgnoringModifiers {
             case "w": onCancel?(); return true
             case "[": onGoBack?(); return true
@@ -647,18 +713,5 @@ final class QuickChatPanel: NSPanel {
             }
         }
         return super.performKeyEquivalent(with: event)
-    }
-}
-
-/// Header strip that drags the window; a double-click on it acts like one on the title bar.
-private final class DraggableView: NSView {
-    override var mouseDownCanMoveWindow: Bool { true }
-
-    override func mouseDown(with event: NSEvent) {
-        if event.clickCount == 2, let panel = window as? QuickChatPanel {
-            panel.titleBarDoubleClicked(event)
-            return
-        }
-        super.mouseDown(with: event)
     }
 }
