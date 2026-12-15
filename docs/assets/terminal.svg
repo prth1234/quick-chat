@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 220" role="img" aria-labelledby="terminal-title terminal-desc">
+  <title id="terminal-title">Build and run terminal</title><desc id="terminal-desc">Make builds the app, Make run opens it, and Make install copies it to Applications.</desc>
+  <style>.text{fill:#111827}.muted{fill:#6b7280}.box{fill:none;stroke:#a1a1aa;stroke-width:1.5}.prompt{fill:#16a34a}@media(prefers-color-scheme:dark){.text{fill:#f4f4f5}.muted{fill:#a1a1aa}.box{fill:none;stroke:#52525b}.prompt{fill:#22c55e}}</style>
+  <g font-family="-apple-system,BlinkMacSystemFont,'SFMono-Regular',Consolas,monospace">
+    <rect x="25" y="25" width="850" height="170" rx="14" class="box"/>
+    <circle cx="52" cy="52" r="4" class="prompt"/><circle cx="68" cy="52" r="4" class="muted"/><circle cx="84" cy="52" r="4" class="muted"/>
+    <text x="55" y="88" font-size="16" class="prompt">$</text><text x="78" y="88" font-size="16" class="text">make</text>
+    <text x="78" y="118" font-size="15" class="muted">build/Quick Chat.app</text>
+    <text x="55" y="150" font-size="16" class="prompt">$</text><text x="78" y="150" font-size="16" class="text">make run</text>
+    <text x="78" y="178" font-size="15" class="muted">open build/Quick Chat.app</text>
+  </g>
+</svg>
